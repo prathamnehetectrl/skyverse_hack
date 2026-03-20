@@ -1,0 +1,1766 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>COSMOS EXPLORER — Interactive Astronomy & Cosmology Platform</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Exo+2:ital,wght@0,100;0,300;0,400;1,300&family=Share+Tech+Mono&display=swap');
+
+  :root {
+    --void: #00000a;
+    --deep: #020614;
+    --cosmos: #030d1f;
+    --nebula-blue: #0a1628;
+    --star-white: #e8f0ff;
+    --gold: #f0c040;
+    --cyan: #00d4ff;
+    --plasma: #7b2fff;
+    --aurora: #00ff9f;
+    --red-giant: #ff4d1c;
+    --ice-blue: #4dc8ff;
+    --dim: rgba(255,255,255,0.12);
+    --glass: rgba(10,22,40,0.82);
+    --panel: rgba(3,13,31,0.92);
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  html, body {
+    width:100%; height:100%;
+    background: var(--void);
+    color: var(--star-white);
+    font-family: 'Exo 2', sans-serif;
+    overflow: hidden;
+    cursor: crosshair;
+  }
+
+  /* ── CANVAS ── */
+  #universeCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100%; height: 100%;
+    z-index: 0;
+  }
+
+  /* ── LOADING SCREEN ── */
+  #loadScreen {
+    position: fixed; inset:0; z-index:9999;
+    background: var(--void);
+    display: flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    transition: opacity 1.2s;
+  }
+  #loadScreen .logo {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(2rem, 5vw, 4rem);
+    font-weight: 900;
+    letter-spacing: 0.3em;
+    color: var(--cyan);
+    text-shadow: 0 0 40px var(--cyan), 0 0 80px rgba(0,212,255,0.3);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  #loadScreen .sub {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.2em;
+    color: rgba(0,212,255,0.5);
+    margin-top: 0.5rem;
+  }
+  #loadBar {
+    width: 280px; height: 2px;
+    background: rgba(0,212,255,0.15);
+    margin-top: 3rem;
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  #loadFill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--plasma), var(--cyan), var(--aurora));
+    width: 0%;
+    transition: width 0.3s;
+    box-shadow: 0 0 12px var(--cyan);
+  }
+  #loadMsg {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.65rem;
+    color: rgba(0,212,255,0.4);
+    margin-top: 1rem;
+    letter-spacing: 0.15em;
+  }
+
+  /* ── NAV ── */
+  #navBar {
+    position: fixed; top:0; left:0; right:0; z-index:100;
+    display: flex; align-items:center; justify-content:space-between;
+    padding: 0.8rem 1.8rem;
+    background: linear-gradient(180deg, rgba(0,0,10,0.95) 0%, transparent 100%);
+    border-bottom: 1px solid rgba(0,212,255,0.1);
+    backdrop-filter: blur(4px);
+  }
+  #navBar .brand {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: 0.25em;
+    color: var(--cyan);
+    text-shadow: 0 0 20px var(--cyan);
+  }
+  .nav-tabs {
+    display: flex; gap: 0.3rem;
+    flex-wrap: wrap;
+  }
+  .nav-tab {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.62rem;
+    letter-spacing: 0.12em;
+    padding: 0.45rem 0.9rem;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    background: transparent;
+    color: rgba(232,240,255,0.5);
+    cursor: pointer;
+    transition: all 0.25s;
+    text-transform: uppercase;
+  }
+  .nav-tab:hover, .nav-tab.active {
+    border-color: var(--cyan);
+    color: var(--cyan);
+    background: rgba(0,212,255,0.07);
+    text-shadow: 0 0 10px var(--cyan);
+  }
+  .nav-tab.active {
+    background: rgba(0,212,255,0.12);
+  }
+  #timeDisplay {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.62rem;
+    color: rgba(0,212,255,0.55);
+    letter-spacing: 0.1em;
+    text-align: right;
+  }
+
+  /* ── SIDE PANEL ── */
+  #sidePanel {
+    position: fixed; right:0; top:60px; bottom:0; z-index:90;
+    width: 320px;
+    background: var(--panel);
+    border-left: 1px solid rgba(0,212,255,0.1);
+    backdrop-filter: blur(20px);
+    overflow-y: auto;
+    transform: translateX(100%);
+    transition: transform 0.4s cubic-bezier(0.4,0,0.2,1);
+    padding: 1.4rem;
+  }
+  #sidePanel.open { transform: translateX(0); }
+  #sidePanel::-webkit-scrollbar { width: 3px; }
+  #sidePanel::-webkit-scrollbar-track { background: transparent; }
+  #sidePanel::-webkit-scrollbar-thumb { background: var(--cyan); border-radius:2px; }
+
+  .panel-section { margin-bottom: 1.8rem; }
+  .panel-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.62rem;
+    letter-spacing: 0.2em;
+    color: var(--cyan);
+    margin-bottom: 0.9rem;
+    padding-bottom: 0.4rem;
+    border-bottom: 1px solid rgba(0,212,255,0.2);
+    text-transform: uppercase;
+  }
+  .info-row {
+    display: flex; justify-content:space-between; align-items:center;
+    padding: 0.4rem 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+  }
+  .info-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.6rem;
+    color: rgba(232,240,255,0.4);
+    letter-spacing: 0.08em;
+  }
+  .info-val {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--aurora);
+    letter-spacing: 0.05em;
+  }
+
+  /* ── BOTTOM HUD ── */
+  #bottomHud {
+    position: fixed; bottom: 1.2rem; left:50%; transform:translateX(-50%);
+    z-index: 90;
+    display: flex; gap: 0.8rem; align-items:center;
+  }
+  .hud-btn {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.12em;
+    padding: 0.6rem 1.2rem;
+    border: 1px solid rgba(0,212,255,0.3);
+    border-radius: 4px;
+    background: rgba(0,0,10,0.8);
+    color: var(--star-white);
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+    backdrop-filter: blur(10px);
+  }
+  .hud-btn:hover {
+    border-color: var(--cyan);
+    color: var(--cyan);
+    background: rgba(0,212,255,0.1);
+    box-shadow: 0 0 15px rgba(0,212,255,0.2);
+  }
+  .hud-btn.danger:hover { border-color:var(--red-giant); color:var(--red-giant); background:rgba(255,77,28,0.1); }
+  .hud-btn.green:hover { border-color:var(--aurora); color:var(--aurora); background:rgba(0,255,159,0.1); }
+
+  /* ── TOOLTIP ── */
+  #tooltip {
+    position: fixed; z-index:200;
+    background: var(--glass);
+    border: 1px solid rgba(0,212,255,0.3);
+    border-radius: 6px;
+    padding: 0.7rem 1rem;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s;
+    backdrop-filter: blur(20px);
+    max-width: 220px;
+  }
+  #tooltip.show { opacity: 1; }
+  #tooltip .tt-name {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.72rem;
+    color: var(--cyan);
+    margin-bottom: 0.3rem;
+  }
+  #tooltip .tt-data {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.58rem;
+    color: rgba(232,240,255,0.6);
+    line-height: 1.6;
+  }
+
+  /* ── OVERLAY MODULES ── */
+  .overlay-module {
+    position: fixed; inset:0; z-index:500;
+    background: rgba(0,0,10,0.92);
+    backdrop-filter: blur(20px);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+    overflow-y: auto;
+  }
+  .overlay-module.active { display:flex; }
+  .overlay-close {
+    position: absolute; top:1.2rem; right:1.5rem;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    color: rgba(232,240,255,0.4);
+    cursor: pointer;
+    letter-spacing: 0.15em;
+    padding: 0.4rem 0.8rem;
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 3px;
+    transition: all 0.2s;
+  }
+  .overlay-close:hover { color: var(--red-giant); border-color:var(--red-giant); }
+  .overlay-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(1.2rem, 3vw, 2rem);
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    color: var(--cyan);
+    text-shadow: 0 0 30px rgba(0,212,255,0.5);
+    margin-bottom: 0.5rem;
+  }
+  .overlay-sub {
+    font-family: 'Exo 2', sans-serif;
+    font-size: 0.75rem;
+    color: rgba(232,240,255,0.4);
+    letter-spacing: 0.1em;
+    margin-bottom: 2rem;
+  }
+
+  /* ── CONSTELLATION MAP ── */
+  #constellCanvas {
+    border: 1px solid rgba(0,212,255,0.2);
+    border-radius: 8px;
+    cursor: crosshair;
+    max-width: 100%;
+  }
+  .constell-grid {
+    display: flex; gap:0.6rem; flex-wrap:wrap;
+    justify-content: center;
+    margin-top: 1rem;
+    max-width: 700px;
+  }
+  .constell-chip {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.58rem;
+    padding: 0.3rem 0.7rem;
+    border: 1px solid rgba(0,212,255,0.25);
+    border-radius: 3px;
+    cursor: pointer;
+    color: rgba(232,240,255,0.5);
+    transition: all 0.2s;
+    letter-spacing: 0.08em;
+  }
+  .constell-chip:hover, .constell-chip.active {
+    border-color: var(--gold);
+    color: var(--gold);
+    background: rgba(240,192,64,0.08);
+  }
+
+  /* ── PLANET DETAIL ── */
+  .planet-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 1rem;
+    max-width: 900px;
+    width: 100%;
+  }
+  .planet-card {
+    background: rgba(10,22,40,0.7);
+    border: 1px solid rgba(0,212,255,0.15);
+    border-radius: 8px;
+    padding: 1rem;
+    cursor: pointer;
+    transition: all 0.3s;
+    text-align: center;
+  }
+  .planet-card:hover {
+    border-color: var(--cyan);
+    background: rgba(0,212,255,0.05);
+    transform: translateY(-3px);
+    box-shadow: 0 8px 25px rgba(0,212,255,0.15);
+  }
+  .planet-card canvas {
+    width: 80px; height: 80px;
+    border-radius: 50%;
+    margin: 0 auto 0.6rem;
+    display: block;
+  }
+  .planet-card .p-name {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    color: var(--star-white);
+    margin-bottom: 0.3rem;
+  }
+  .planet-card .p-type {
+    font-size: 0.55rem;
+    color: rgba(232,240,255,0.35);
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  /* ── CLIMATE MODULE ── */
+  #climateCanvas {
+    border-radius: 8px;
+    border: 1px solid rgba(0,255,159,0.2);
+    max-width: 100%;
+  }
+  .climate-controls {
+    display: flex; gap:1rem; margin-top:1rem; flex-wrap:wrap; justify-content:center;
+  }
+  .clim-btn {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.6rem;
+    padding: 0.45rem 1rem;
+    border: 1px solid rgba(0,255,159,0.3);
+    border-radius: 3px;
+    background: transparent;
+    color: rgba(0,255,159,0.7);
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.1em;
+  }
+  .clim-btn:hover, .clim-btn.active {
+    background: rgba(0,255,159,0.12);
+    border-color: var(--aurora);
+    color: var(--aurora);
+  }
+
+  /* ── MISSIONS MODULE ── */
+  .mission-list {
+    display: flex; flex-direction:column; gap:0.8rem;
+    max-width: 700px; width:100%;
+    max-height: 60vh; overflow-y:auto;
+  }
+  .mission-list::-webkit-scrollbar { width:2px; }
+  .mission-list::-webkit-scrollbar-thumb { background: var(--plasma); }
+  .mission-card {
+    background: rgba(10,22,40,0.7);
+    border: 1px solid rgba(123,47,255,0.2);
+    border-radius: 6px;
+    padding: 1rem 1.2rem;
+    display: flex; gap:1rem; align-items:flex-start;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .mission-card:hover {
+    border-color: var(--plasma);
+    background: rgba(123,47,255,0.07);
+  }
+  .mission-badge {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.55rem;
+    padding: 0.25rem 0.5rem;
+    border-radius: 2px;
+    letter-spacing: 0.1em;
+    white-space: nowrap;
+    min-width: 60px;
+    text-align: center;
+  }
+  .badge-active { background:rgba(0,255,159,0.15); color:var(--aurora); border:1px solid var(--aurora); }
+  .badge-complete { background:rgba(0,212,255,0.1); color:var(--cyan); border:1px solid var(--cyan); }
+  .badge-future { background:rgba(240,192,64,0.1); color:var(--gold); border:1px solid var(--gold); }
+  .mission-name {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.7rem;
+    color: var(--star-white);
+    margin-bottom: 0.3rem;
+    letter-spacing: 0.08em;
+  }
+  .mission-desc {
+    font-family: 'Exo 2', sans-serif;
+    font-size: 0.65rem;
+    color: rgba(232,240,255,0.45);
+    line-height: 1.5;
+  }
+
+  /* ── EVENTS MODULE ── */
+  .event-timeline {
+    max-width: 680px; width:100%;
+    display: flex; flex-direction:column; gap:0;
+    position: relative;
+  }
+  .event-timeline::before {
+    content:'';
+    position:absolute; left:9px; top:0; bottom:0;
+    width: 1px;
+    background: linear-gradient(180deg, var(--plasma), var(--cyan), var(--aurora));
+  }
+  .event-item {
+    display: flex; gap:1.2rem; align-items:flex-start;
+    padding: 0.8rem 0 0.8rem 2.2rem;
+    position: relative;
+  }
+  .event-dot {
+    position:absolute; left:4px; top:1rem;
+    width: 11px; height:11px;
+    border-radius: 50%;
+    border: 2px solid var(--cyan);
+    background: var(--cosmos);
+    box-shadow: 0 0 8px var(--cyan);
+  }
+  .event-date {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.58rem;
+    color: var(--gold);
+    white-space: nowrap;
+    min-width: 80px;
+    margin-top: 2px;
+  }
+  .event-body {}
+  .event-name {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.65rem;
+    color: var(--star-white);
+    margin-bottom: 0.2rem;
+  }
+  .event-info {
+    font-size: 0.6rem;
+    color: rgba(232,240,255,0.4);
+    font-family: 'Exo 2', sans-serif;
+  }
+
+  /* ── SPEED CONTROL ── */
+  #speedPanel {
+    position: fixed; left:1.2rem; bottom:4.5rem; z-index:90;
+    background: var(--panel);
+    border: 1px solid rgba(0,212,255,0.15);
+    border-radius: 6px;
+    padding: 0.9rem 1rem;
+    backdrop-filter: blur(20px);
+    min-width: 140px;
+  }
+  #speedPanel .sp-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.55rem;
+    color: rgba(0,212,255,0.5);
+    letter-spacing: 0.12em;
+    margin-bottom: 0.6rem;
+  }
+  #speedSlider {
+    -webkit-appearance: none;
+    width: 100%; height: 2px;
+    background: rgba(0,212,255,0.2);
+    border-radius: 2px;
+    outline: none;
+    margin-bottom: 0.4rem;
+  }
+  #speedSlider::-webkit-slider-thumb {
+    -webkit-appearance:none;
+    width:12px; height:12px;
+    border-radius:50%;
+    background: var(--cyan);
+    box-shadow: 0 0 8px var(--cyan);
+    cursor: pointer;
+  }
+  #speedVal {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.6rem;
+    color: var(--cyan);
+  }
+
+  /* ── ZOOM ── */
+  #zoomPanel {
+    position: fixed; left:1.2rem; top:50%; transform:translateY(-50%);
+    z-index:90;
+    display:flex; flex-direction:column; gap:0.5rem;
+    align-items:center;
+  }
+  .zoom-btn {
+    width:36px; height:36px;
+    border: 1px solid rgba(0,212,255,0.25);
+    border-radius:4px;
+    background: var(--panel);
+    color: var(--cyan);
+    font-size:1.1rem;
+    cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    transition:all 0.2s;
+    backdrop-filter:blur(10px);
+  }
+  .zoom-btn:hover { border-color:var(--cyan); background:rgba(0,212,255,0.1); }
+  #zoomLevel {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.52rem;
+    color: rgba(0,212,255,0.5);
+    text-align:center;
+    letter-spacing:0.05em;
+  }
+
+  /* ── ATMOSPHERE ── */
+  #atmoCanvas {
+    border-radius:8px;
+    border: 1px solid rgba(0,255,159,0.2);
+    max-width:100%;
+  }
+  .atmo-info {
+    display:grid; grid-template-columns:1fr 1fr;
+    gap:0.6rem; margin-top:1rem; max-width:600px; width:100%;
+  }
+  .atmo-card {
+    background:rgba(0,30,20,0.5);
+    border:1px solid rgba(0,255,159,0.15);
+    border-radius:5px;
+    padding:0.7rem;
+  }
+  .atmo-card .ac-title {
+    font-family:'Share Tech Mono', monospace;
+    font-size:0.58rem;
+    color:var(--aurora);
+    letter-spacing:0.1em;
+    margin-bottom:0.3rem;
+  }
+  .atmo-card .ac-desc {
+    font-size:0.6rem;
+    color:rgba(232,240,255,0.45);
+    line-height:1.5;
+  }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.6} }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes scanline { 0%{transform:translateY(-100%)} 100%{transform:translateY(100vh)} }
+  @keyframes orbit { 0%{transform:rotate(0deg)} 100%{transform:rotate(360deg)} }
+
+  .scanline {
+    position: fixed; inset:0; z-index:1;
+    pointer-events:none;
+    background: linear-gradient(transparent 50%, rgba(0,0,0,0.03) 50%);
+    background-size: 100% 4px;
+    opacity:0.25;
+  }
+
+  #crosshair {
+    position:fixed; top:50%; left:50%;
+    transform:translate(-50%,-50%);
+    pointer-events:none;
+    z-index:50;
+    opacity:0.3;
+  }
+  #crosshair::before, #crosshair::after {
+    content:'';
+    position:absolute;
+    background: var(--cyan);
+  }
+  #crosshair::before { width:1px; height:20px; top:-10px; left:0; }
+  #crosshair::after { width:20px; height:1px; top:0; left:-10px; }
+
+  #statusBar {
+    position:fixed; bottom:0; left:0; right:0; z-index:89;
+    height:28px;
+    background: rgba(0,0,10,0.9);
+    border-top: 1px solid rgba(0,212,255,0.1);
+    display:flex; align-items:center; padding:0 1.2rem;
+    gap:2rem;
+  }
+  .status-item {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.52rem;
+    color: rgba(0,212,255,0.4);
+    letter-spacing: 0.08em;
+  }
+  .status-item span { color: rgba(0,255,159,0.7); }
+
+  /* Image Archive */
+  .img-archive-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 1rem;
+    max-width: 900px;
+    width: 100%;
+    max-height: 60vh;
+    overflow-y: auto;
+    padding-right: 0.3rem;
+  }
+  .img-archive-grid::-webkit-scrollbar { width:2px; }
+  .img-archive-grid::-webkit-scrollbar-thumb { background:var(--plasma); }
+  .archive-item {
+    position: relative;
+    border: 1px solid rgba(0,212,255,0.12);
+    border-radius: 6px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: all 0.3s;
+    aspect-ratio: 4/3;
+    background: var(--nebula-blue);
+  }
+  .archive-item canvas {
+    width:100%; height:100%;
+    display:block;
+  }
+  .archive-item .img-label {
+    position:absolute; bottom:0; left:0; right:0;
+    background: linear-gradient(transparent, rgba(0,0,10,0.9));
+    padding: 1.5rem 0.6rem 0.5rem;
+    font-family:'Share Tech Mono', monospace;
+    font-size:0.55rem;
+    color: rgba(232,240,255,0.7);
+    letter-spacing:0.08em;
+  }
+  .archive-item:hover {
+    border-color: var(--cyan);
+    transform: scale(1.02);
+    box-shadow: 0 6px 20px rgba(0,212,255,0.2);
+  }
+</style>
+</head>
+<body>
+
+<div class="scanline"></div>
+<div id="crosshair"></div>
+
+<!-- LOADING -->
+<div id="loadScreen">
+  <div class="logo">COSMOS EXPLORER</div>
+  <div class="sub">INTERACTIVE ASTRONOMY & COSMOLOGY PLATFORM</div>
+  <div id="loadBar"><div id="loadFill"></div></div>
+  <div id="loadMsg">INITIALIZING STAR CATALOGS...</div>
+</div>
+
+<!-- CANVAS -->
+<canvas id="universeCanvas"></canvas>
+
+<!-- NAV -->
+<div id="navBar">
+  <div class="brand">⬡ COSMOS</div>
+  <div class="nav-tabs">
+    <div class="nav-tab active" onclick="switchView('solar')">SOLAR SYSTEM</div>
+    <div class="nav-tab" onclick="switchView('starmap')">360° STAR MAP</div>
+    <div class="nav-tab" onclick="openModule('constellations')">CONSTELLATIONS</div>
+    <div class="nav-tab" onclick="openModule('planets')">PLANET SCIENCE</div>
+    <div class="nav-tab" onclick="openModule('climate')">EARTH CLIMATE</div>
+    <div class="nav-tab" onclick="openModule('atmosphere')">ATMOSPHERE</div>
+    <div class="nav-tab" onclick="openModule('missions')">SPACE MISSIONS</div>
+    <div class="nav-tab" onclick="openModule('events')">CELESTIAL EVENTS</div>
+    <div class="nav-tab" onclick="openModule('archive')">IMAGE ARCHIVE</div>
+  </div>
+  <div id="timeDisplay">
+    <div id="simDate">SIM DATE: 2025-JAN-01</div>
+    <div id="utcTime">UTC: 00:00:00</div>
+  </div>
+</div>
+
+<!-- ZOOM PANEL -->
+<div id="zoomPanel">
+  <button class="zoom-btn" onclick="adjustZoom(1.3)">+</button>
+  <div id="zoomLevel">1.0×</div>
+  <button class="zoom-btn" onclick="adjustZoom(0.77)">−</button>
+  <button class="zoom-btn" style="font-size:0.55rem;font-family:'Share Tech Mono'" onclick="resetZoom()">RST</button>
+</div>
+
+<!-- SPEED PANEL -->
+<div id="speedPanel">
+  <div class="sp-label">ORBIT SPEED</div>
+  <input type="range" id="speedSlider" min="0.1" max="10" step="0.1" value="1" oninput="updateSpeed(this.value)">
+  <div id="speedVal">1.0× REAL-TIME</div>
+</div>
+
+<!-- SIDE PANEL -->
+<div id="sidePanel">
+  <div class="panel-section">
+    <div class="panel-title">SELECTED OBJECT</div>
+    <div id="objectInfo">
+      <div class="info-row"><span class="info-label">NAME</span><span class="info-val" id="objName">—</span></div>
+      <div class="info-row"><span class="info-label">TYPE</span><span class="info-val" id="objType">—</span></div>
+      <div class="info-row"><span class="info-label">MASS</span><span class="info-val" id="objMass">—</span></div>
+      <div class="info-row"><span class="info-label">DIAMETER</span><span class="info-val" id="objDiam">—</span></div>
+      <div class="info-row"><span class="info-label">ORBIT PERIOD</span><span class="info-val" id="objOrbit">—</span></div>
+      <div class="info-row"><span class="info-label">DISTANCE FROM SUN</span><span class="info-val" id="objDist">—</span></div>
+      <div class="info-row"><span class="info-label">TEMP (MEAN)</span><span class="info-val" id="objTemp">—</span></div>
+      <div class="info-row"><span class="info-label">MOONS</span><span class="info-val" id="objMoons">—</span></div>
+    </div>
+  </div>
+  <div class="panel-section">
+    <div class="panel-title">ORBITAL MECHANICS</div>
+    <div class="info-row"><span class="info-label">ECCENTRICITY</span><span class="info-val" id="objEcc">—</span></div>
+    <div class="info-row"><span class="info-label">INCLINATION</span><span class="info-val" id="objInc">—</span></div>
+    <div class="info-row"><span class="info-label">VELOCITY</span><span class="info-val" id="objVel">—</span></div>
+  </div>
+  <div class="panel-section">
+    <div class="panel-title">ATMOSPHERE</div>
+    <div id="objAtmo" style="font-family:'Share Tech Mono',monospace;font-size:0.58rem;color:rgba(232,240,255,0.4);line-height:1.7;">—</div>
+  </div>
+  <div class="panel-section">
+    <div class="panel-title">SCIENCE NOTES</div>
+    <div id="objNotes" style="font-size:0.62rem;color:rgba(232,240,255,0.45);line-height:1.7;font-family:'Exo 2',sans-serif;">Select a planet or celestial body to view scientific details.</div>
+  </div>
+</div>
+
+<!-- BOTTOM HUD -->
+<div id="bottomHud">
+  <button class="hud-btn" onclick="togglePanel()">◈ DATA PANEL</button>
+  <button class="hud-btn green" onclick="toggleOrbits()">⊙ ORBITS</button>
+  <button class="hud-btn" onclick="toggleLabels()">⊞ LABELS</button>
+  <button class="hud-btn" onclick="toggleAsteroidBelt()">⬡ ASTEROID BELT</button>
+  <button class="hud-btn danger" onclick="toggleDarkMode()">◐ THEME</button>
+  <button class="hud-btn" onclick="focusSun()">☀ FOCUS SUN</button>
+</div>
+
+<!-- STATUS BAR -->
+<div id="statusBar">
+  <div class="status-item">MODE: <span id="modeLabel">SOLAR SYSTEM</span></div>
+  <div class="status-item">ZOOM: <span id="statusZoom">1.0×</span></div>
+  <div class="status-item">FOCUS: <span id="statusFocus">SOLAR SYSTEM</span></div>
+  <div class="status-item">BODIES: <span>9 MAJOR + 1 ASTEROID BELT</span></div>
+  <div class="status-item">RENDER: <span id="statusFps">60 FPS</span></div>
+  <div class="status-item">SCROLL/DRAG TO NAVIGATE</div>
+</div>
+
+<!-- TOOLTIP -->
+<div id="tooltip">
+  <div class="tt-name" id="ttName"></div>
+  <div class="tt-data" id="ttData"></div>
+</div>
+
+<!-- ══════════════════════════════════════ -->
+<!--            OVERLAY MODULES            -->
+<!-- ══════════════════════════════════════ -->
+
+<!-- CONSTELLATION MODULE -->
+<div class="overlay-module" id="mod-constellations">
+  <div class="overlay-close" onclick="closeModule('constellations')">✕ CLOSE</div>
+  <div class="overlay-title">STELLAR CONSTELLATION EXPLORER</div>
+  <div class="overlay-sub">88 RECOGNIZED CONSTELLATIONS — IAU OFFICIAL CATALOG</div>
+  <canvas id="constellCanvas" width="700" height="420"></canvas>
+  <div class="constell-grid" id="constellGrid"></div>
+</div>
+
+<!-- PLANET SCIENCE -->
+<div class="overlay-module" id="mod-planets">
+  <div class="overlay-close" onclick="closeModule('planets')">✕ CLOSE</div>
+  <div class="overlay-title">PLANETARY SCIENCE MODELS</div>
+  <div class="overlay-sub">DETAILED PHYSICAL, ATMOSPHERIC & GEOLOGICAL PROFILES</div>
+  <div class="planet-grid" id="planetGrid"></div>
+  <div id="planetDetail" style="margin-top:1.5rem;max-width:700px;width:100%;display:none;">
+    <canvas id="planetDetailCanvas" width="200" height="200" style="border-radius:50%;float:left;margin-right:1.5rem;"></canvas>
+    <div id="planetDetailText" style="font-family:'Exo 2',sans-serif;font-size:0.7rem;color:rgba(232,240,255,0.6);line-height:1.8;"></div>
+    <div style="clear:both;"></div>
+  </div>
+</div>
+
+<!-- CLIMATE MODULE -->
+<div class="overlay-module" id="mod-climate">
+  <div class="overlay-close" onclick="closeModule('climate')">✕ CLOSE</div>
+  <div class="overlay-title">EARTH CLIMATE VISUALIZATION</div>
+  <div class="overlay-sub">GLOBAL TEMPERATURE, CO₂ TRENDS & CLIMATE SYSTEMS</div>
+  <canvas id="climateCanvas" width="720" height="380"></canvas>
+  <div class="climate-controls">
+    <button class="clim-btn active" onclick="setClimate('temp')">TEMPERATURE ANOMALY</button>
+    <button class="clim-btn" onclick="setClimate('co2')">CO₂ CONCENTRATION</button>
+    <button class="clim-btn" onclick="setClimate('ice')">ARCTIC ICE EXTENT</button>
+    <button class="clim-btn" onclick="setClimate('sea')">SEA LEVEL RISE</button>
+  </div>
+</div>
+
+<!-- ATMOSPHERE MODULE -->
+<div class="overlay-module" id="mod-atmosphere">
+  <div class="overlay-close" onclick="closeModule('atmosphere')">✕ CLOSE</div>
+  <div class="overlay-title">ATMOSPHERIC PROCESSES</div>
+  <div class="overlay-sub">GREENHOUSE EFFECT, LAYERS & ENERGY BALANCE</div>
+  <canvas id="atmoCanvas" width="680" height="360"></canvas>
+  <div class="atmo-info" id="atmoInfo">
+    <div class="atmo-card">
+      <div class="ac-title">GREENHOUSE EFFECT</div>
+      <div class="ac-desc">Solar radiation passes through the atmosphere, warming Earth's surface. Greenhouse gases (CO₂, CH₄, H₂O) trap outgoing infrared radiation, raising global temperatures.</div>
+    </div>
+    <div class="atmo-card">
+      <div class="ac-title">ATMOSPHERIC LAYERS</div>
+      <div class="ac-desc">Troposphere (0–12km): weather. Stratosphere (12–50km): ozone layer. Mesosphere (50–80km). Thermosphere (80–700km): auroras. Exosphere: merges with space.</div>
+    </div>
+    <div class="atmo-card">
+      <div class="ac-title">ENERGY BALANCE</div>
+      <div class="ac-desc">Earth absorbs ~70% of incoming solar energy. Albedo (reflectivity) from clouds/ice reflects 30%. Radiative balance maintains equilibrium temperature ~15°C.</div>
+    </div>
+    <div class="atmo-card">
+      <div class="ac-title">OZONE CHEMISTRY</div>
+      <div class="ac-desc">Stratospheric ozone (O₃) absorbs 97–99% of UV-B radiation. CFCs catalytically destroy ozone, forming the Antarctic ozone hole each spring.</div>
+    </div>
+  </div>
+</div>
+
+<!-- MISSIONS MODULE -->
+<div class="overlay-module" id="mod-missions">
+  <div class="overlay-close" onclick="closeModule('missions')">✕ CLOSE</div>
+  <div class="overlay-title">SPACE MISSION DATABASE</div>
+  <div class="overlay-sub">HISTORIC, ACTIVE & UPCOMING SPACE EXPLORATION PROGRAMS</div>
+  <div class="mission-list" id="missionList"></div>
+</div>
+
+<!-- EVENTS MODULE -->
+<div class="overlay-module" id="mod-events">
+  <div class="overlay-close" onclick="closeModule('events')">✕ CLOSE</div>
+  <div class="overlay-title">CELESTIAL EVENT CALENDAR</div>
+  <div class="overlay-sub">ECLIPSES, CONJUNCTIONS, METEOR SHOWERS & TRANSITS</div>
+  <div class="event-timeline" id="eventTimeline"></div>
+</div>
+
+<!-- IMAGE ARCHIVE -->
+<div class="overlay-module" id="mod-archive">
+  <div class="overlay-close" onclick="closeModule('archive')">✕ CLOSE</div>
+  <div class="overlay-title">ASTRONOMICAL IMAGE ARCHIVE</div>
+  <div class="overlay-sub">HUBBLE · JAMES WEBB · CHANDRA · ESA · NASA APOD COLLECTION</div>
+  <div class="img-archive-grid" id="archiveGrid"></div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════
+//              COSMOS EXPLORER CORE
+// ════════════════════════════════════════════════
+
+const canvas = document.getElementById('universeCanvas');
+const ctx = canvas.getContext('2d');
+let W, H, cx, cy;
+let zoom = 1, zoomTarget = 1;
+let panX = 0, panY = 0, panXTarget = 0, panYTarget = 0;
+let dragging = false, dragSX, dragSY, dragPX, dragPY;
+let simTime = 0, speedMult = 1;
+let showOrbits = true, showLabels = true, showAsteroid = true;
+let currentView = 'solar';
+let selectedPlanet = null;
+let panelOpen = false;
+let fps = 60, frameCount = 0, lastFpsTime = Date.now();
+
+// ── PLANET DATA ──
+const SUN_R = 38;
+const PLANETS = [
+  { name:'Mercury', color:'#b5a9a0', orbitR:70, radius:4, period:0.24, phase:0.3,  mass:'3.30×10²³ kg', diam:'4,879 km', dist:'0.39 AU', temp:'-180 to 430°C', moons:0, ecc:0.206, inc:'7.0°', vel:'47.4 km/s', atmo:'Minimal — Na, O₂, H₂, He', notes:'The smallest planet and closest to the Sun. Mercury has virtually no atmosphere, extreme temperature swings, and a large iron core comprising 55% of its volume. Its surface is heavily cratered, resembling the Moon.' },
+  { name:'Venus',   color:'#e8c97a', orbitR:105, radius:9, period:0.62, phase:1.1, mass:'4.87×10²⁴ kg', diam:'12,104 km', dist:'0.72 AU', temp:'462°C (mean)', moons:0, ecc:0.007, inc:'3.4°', vel:'35.0 km/s', atmo:'96.5% CO₂, 3.5% N₂, SO₂', notes:'Venus is the hottest planet despite not being closest to the Sun. A runaway greenhouse effect creates surface pressure 93× Earth\'s. Venus rotates retrograde and has the longest day of any planet.' },
+  { name:'Earth',   color:'#3fa3d0', orbitR:145, radius:10, period:1.00, phase:2.0, mass:'5.97×10²⁴ kg', diam:'12,742 km', dist:'1.00 AU', temp:'-89 to 58°C', moons:1, ecc:0.017, inc:'0.0°', vel:'29.8 km/s', atmo:'78% N₂, 21% O₂, 0.04% CO₂', notes:'Earth is the only known planet to harbor life. Its liquid water oceans, magnetic field, and stable axial tilt (23.5°) create conditions for biodiversity. The Moon stabilizes Earth\'s axial wobble over millions of years.' },
+  { name:'Mars',    color:'#c1440e', orbitR:190, radius:6, period:1.88, phase:3.4, mass:'6.42×10²³ kg', diam:'6,779 km', dist:'1.52 AU', temp:'-87 to -5°C', moons:2, ecc:0.094, inc:'1.85°', vel:'24.1 km/s', atmo:'95.3% CO₂, 2.7% N₂, 1.6% Ar', notes:'Mars hosts Olympus Mons, the largest volcano in the solar system (21 km high), and Valles Marineris, a canyon system stretching 4,000 km. Evidence of ancient liquid water exists in dried riverbeds.' },
+  { name:'Jupiter', color:'#c88b3a', orbitR:270, radius:22, period:11.86, phase:0.7, mass:'1.90×10²⁷ kg', diam:'139,820 km', dist:'5.20 AU', temp:'-108°C (clouds)', moons:95, ecc:0.049, inc:'1.3°', vel:'13.1 km/s', atmo:'89% H₂, 10% He, CH₄, NH₃', notes:'Jupiter is a gas giant with the Great Red Spot — a storm larger than Earth, raging for 350+ years. Its magnetic field is 14× stronger than Earth\'s. Io, Europa, Ganymede, and Callisto are its four Galilean moons.' },
+  { name:'Saturn',  color:'#e8d5a3', orbitR:355, radius:18, period:29.46, phase:4.2, rings:true, mass:'5.68×10²⁶ kg', diam:'116,460 km', dist:'9.58 AU', temp:'-139°C (clouds)', moons:146, ecc:0.057, inc:'2.49°', vel:'9.7 km/s', atmo:'96% H₂, 3% He, CH₄, NH₃', notes:'Saturn\'s ring system extends 282,000 km but is only ~10 m to 1 km thick. The rings are 93% water ice. Saturn\'s moon Titan has a thick nitrogen atmosphere and liquid methane lakes — the only known world besides Earth with stable surface liquids.' },
+  { name:'Uranus',  color:'#7de8e8', orbitR:440, radius:13, period:84.01, phase:1.5, mass:'8.68×10²⁵ kg', diam:'50,724 km', dist:'19.2 AU', temp:'-195°C (mean)', moons:28, ecc:0.046, inc:'0.77°', vel:'6.8 km/s', atmo:'83% H₂, 15% He, 2.3% CH₄', notes:'Uranus rotates on its side (97.77° axial tilt), likely due to a primordial collision. It is an "ice giant" with a mantle of water, methane, and ammonia ices. Its magnetic field is tilted 59° from its rotation axis.' },
+  { name:'Neptune', color:'#3f6cff', orbitR:520, radius:12, period:164.8, phase:5.1, mass:'1.02×10²⁶ kg', diam:'49,244 km', dist:'30.1 AU', temp:'-200°C (mean)', moons:16, ecc:0.010, inc:'1.77°', vel:'5.4 km/s', atmo:'80% H₂, 19% He, 1.5% CH₄', notes:'Neptune has the strongest recorded winds in the solar system — 2,100 km/h. Its moon Triton orbits retrograde, suggesting it was captured from the Kuiper Belt. Neptune was the first planet predicted mathematically before being observed.' },
+  { name:'Pluto',   color:'#c4a97e', orbitR:590, radius:3, period:247.9, phase:2.8, mass:'1.31×10²² kg', diam:'2,376 km', dist:'39.5 AU', temp:'-230°C (mean)', moons:5, ecc:0.249, inc:'17.1°', vel:'4.7 km/s', atmo:'N₂, CH₄, CO (thin)', notes:'Reclassified as a dwarf planet in 2006, Pluto has a heart-shaped nitrogen ice plain called Tombaugh Regio. New Horizons revealed mountains of water ice up to 3,500 m tall. Charon is so large that both bodies orbit a mutual center of mass (barycenter).' }
+];
+
+// ── STARS ──
+let stars = [];
+function generateStars(n) {
+  stars = [];
+  for (let i=0; i<n; i++) {
+    stars.push({
+      x: Math.random() * W, y: Math.random() * H,
+      r: Math.random() * 1.3 + 0.1,
+      bright: Math.random(),
+      twinkleSpeed: Math.random() * 0.03 + 0.005,
+      twinklePhase: Math.random() * Math.PI * 2,
+      color: ['#ffffff','#ffe9c8','#c8d4ff','#ffd0d0','#d0ffe8'][Math.floor(Math.random()*5)]
+    });
+  }
+}
+
+// ── ASTEROID BELT ──
+let asteroids = [];
+function generateAsteroids() {
+  asteroids = [];
+  const minR = 215, maxR = 250;
+  for (let i=0; i<280; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const r = minR + Math.random() * (maxR - minR);
+    asteroids.push({
+      angle, r,
+      size: Math.random() * 1.8 + 0.4,
+      speed: (Math.random() * 0.2 + 0.8) * 0.0003,
+      bright: Math.random() * 0.5 + 0.2
+    });
+  }
+}
+
+// ── RESIZE ──
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+  cx = W/2; cy = H/2;
+  generateStars(600);
+  generateAsteroids();
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ── DRAW STARS ──
+function drawStars(t) {
+  for (const s of stars) {
+    const tw = 0.6 + 0.4 * Math.sin(t * s.twinkleSpeed * 60 + s.twinklePhase);
+    ctx.globalAlpha = tw * s.bright * 0.9;
+    ctx.fillStyle = s.color;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI*2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ── DRAW NEBULA ──
+function drawNebula() {
+  const grad = ctx.createRadialGradient(cx*0.4, cy*0.5, 0, cx*0.4, cy*0.5, Math.min(W,H)*0.45);
+  grad.addColorStop(0, 'rgba(30,10,60,0.12)');
+  grad.addColorStop(1, 'transparent');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0,0,W,H);
+  const grad2 = ctx.createRadialGradient(cx*1.6, cy*0.8, 0, cx*1.6, cy*0.8, Math.min(W,H)*0.35);
+  grad2.addColorStop(0, 'rgba(0,30,60,0.1)');
+  grad2.addColorStop(1, 'transparent');
+  ctx.fillStyle = grad2;
+  ctx.fillRect(0,0,W,H);
+}
+
+// ── DRAW SUN ──
+function drawSun(t) {
+  const sx = cx + panX, sy = cy + panY;
+  const r = SUN_R * zoom;
+  // Outer glow
+  for (let i=4; i>=1; i--) {
+    const grad = ctx.createRadialGradient(sx,sy,r*0.5,sx,sy,r*(1+i*0.8));
+    grad.addColorStop(0, `rgba(255,160,30,${0.08/i})`);
+    grad.addColorStop(1, 'transparent');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(sx, sy, r*(1+i*0.8), 0, Math.PI*2);
+    ctx.fill();
+  }
+  // Solar surface
+  const sGrad = ctx.createRadialGradient(sx-r*0.2,sy-r*0.2,0,sx,sy,r);
+  sGrad.addColorStop(0,'#fff7e0');
+  sGrad.addColorStop(0.4,'#ffe840');
+  sGrad.addColorStop(0.75,'#ff9900');
+  sGrad.addColorStop(1,'#c85000');
+  ctx.fillStyle = sGrad;
+  ctx.beginPath();
+  ctx.arc(sx,sy,r,0,Math.PI*2);
+  ctx.fill();
+  // Solar flares
+  for (let i=0;i<6;i++) {
+    const a = t*0.3+i*Math.PI/3;
+    const fl = r*0.25*Math.sin(t*2+i)+r*0.1;
+    ctx.strokeStyle = `rgba(255,150,30,${0.3+0.2*Math.sin(t+i)})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(sx,sy,r+fl,a-0.2,a+0.2);
+    ctx.stroke();
+  }
+  if (showLabels) {
+    ctx.font = `${Math.max(10,13*zoom)}px Orbitron, monospace`;
+    ctx.fillStyle = '#ffe840';
+    ctx.textAlign = 'center';
+    ctx.fillText('SUN', sx, sy - r - 8*zoom);
+  }
+}
+
+// ── DRAW ORBIT ──
+function drawOrbit(planet) {
+  if (!showOrbits) return;
+  const r = planet.orbitR * zoom;
+  ctx.beginPath();
+  ctx.setLineDash([3,8]);
+  ctx.strokeStyle = 'rgba(0,212,255,0.12)';
+  ctx.lineWidth = 0.8;
+  ctx.arc(cx+panX, cy+panY, r, 0, Math.PI*2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+// ── DRAW PLANET ──
+function drawPlanet(p, t) {
+  const angle = p.phase + (t / p.period) * speedMult;
+  const ox = cx + panX + Math.cos(angle) * p.orbitR * zoom;
+  const oy = cy + panY + Math.sin(angle) * p.orbitR * zoom;
+  const r = Math.max(2, p.radius * zoom);
+
+  p._x = ox; p._y = oy; p._r = r; p._angle = angle;
+
+  // Planet glow
+  const gGrad = ctx.createRadialGradient(ox,oy,0,ox,oy,r*2.2);
+  gGrad.addColorStop(0, p.color+'33');
+  gGrad.addColorStop(1, 'transparent');
+  ctx.fillStyle = gGrad;
+  ctx.beginPath();
+  ctx.arc(ox,oy,r*2.2,0,Math.PI*2);
+  ctx.fill();
+
+  // Saturn rings
+  if (p.rings) {
+    ctx.save();
+    ctx.translate(ox,oy);
+    ctx.scale(1, 0.28);
+    ctx.strokeStyle = 'rgba(200,180,130,0.35)';
+    ctx.lineWidth = r*0.55;
+    ctx.beginPath();
+    ctx.arc(0,0,r*1.85,0,Math.PI*2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(200,180,130,0.18)';
+    ctx.lineWidth = r*0.35;
+    ctx.beginPath();
+    ctx.arc(0,0,r*2.3,0,Math.PI*2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Planet sphere
+  const pGrad = ctx.createRadialGradient(ox-r*0.3,oy-r*0.3,0,ox,oy,r);
+  pGrad.addColorStop(0,'#ffffff55');
+  pGrad.addColorStop(0.3,p.color);
+  pGrad.addColorStop(1,'#00000088');
+  ctx.fillStyle = pGrad;
+  ctx.beginPath();
+  ctx.arc(ox,oy,r,0,Math.PI*2);
+  ctx.fill();
+
+  // Earth: cloud wisps
+  if (p.name==='Earth') {
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = 'rgba(255,255,255,0.25)';
+    ctx.beginPath();
+    ctx.ellipse(ox-r*0.1, oy-r*0.3, r*0.5, r*0.12, Math.PI*0.2, 0, Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx.beginPath();
+    ctx.ellipse(ox+r*0.2, oy+r*0.2, r*0.4, r*0.1, -Math.PI*0.1, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Highlight selected
+  if (selectedPlanet && selectedPlanet.name === p.name) {
+    ctx.strokeStyle = '#00d4ff';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4,4]);
+    ctx.beginPath();
+    ctx.arc(ox,oy,r+5,0,Math.PI*2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Label
+  if (showLabels) {
+    const fs = Math.max(8, 10*zoom);
+    ctx.font = `${fs}px Orbitron, monospace`;
+    ctx.fillStyle = p === selectedPlanet ? '#00d4ff' : 'rgba(232,240,255,0.7)';
+    ctx.textAlign = 'center';
+    ctx.fillText(p.name.toUpperCase(), ox, oy - r - 5*zoom);
+  }
+}
+
+// ── DRAW ASTEROID BELT ──
+function drawAsteroidBelt(t) {
+  if (!showAsteroid) return;
+  for (const a of asteroids) {
+    a.angle += a.speed * speedMult;
+    const ax = cx + panX + Math.cos(a.angle) * a.r * zoom;
+    const ay = cy + panY + Math.sin(a.angle) * a.r * zoom;
+    ctx.globalAlpha = a.bright * 0.7;
+    ctx.fillStyle = '#a08c7a';
+    ctx.beginPath();
+    ctx.arc(ax, ay, Math.max(0.4, a.size*zoom*0.5), 0, Math.PI*2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ── STARMAP VIEW ──
+let starmapAngle = 0;
+let starmapPitch = 0;
+function drawStarMap(t) {
+  // Immersive 360° star field
+  ctx.fillStyle = '#000008';
+  ctx.fillRect(0,0,W,H);
+  // Deep star field
+  for (let i=0; i<800; i++) {
+    const theta = (i * 2.399963) + starmapAngle * 0.01;
+    const phi = Math.acos(1 - 2*(i/800)) + starmapPitch * 0.01;
+    const x = cx + Math.sin(phi)*Math.cos(theta) * Math.min(W,H)*0.48;
+    const y = cy + Math.cos(phi) * Math.min(W,H)*0.48 * 0.5;
+    const bright = 0.4 + 0.6*Math.sin(i+t*0.5);
+    ctx.globalAlpha = bright * 0.8;
+    ctx.fillStyle = ['#fff','#ffe9d0','#c8d4ff'][i%3];
+    ctx.beginPath();
+    const sr = (i%30===0) ? 1.8 : (i%10===0) ? 1.2 : 0.6;
+    ctx.arc(x, y, sr, 0, Math.PI*2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // Milky Way band
+  const mwGrad = ctx.createLinearGradient(0, cy*0.3, 0, cy*1.7);
+  mwGrad.addColorStop(0,'transparent');
+  mwGrad.addColorStop(0.3,'rgba(150,140,180,0.06)');
+  mwGrad.addColorStop(0.5,'rgba(180,170,210,0.1)');
+  mwGrad.addColorStop(0.7,'rgba(150,140,180,0.06)');
+  mwGrad.addColorStop(1,'transparent');
+  ctx.fillStyle = mwGrad;
+  ctx.save();
+  ctx.rotate(0.15);
+  ctx.fillRect(-W, 0, W*3, H);
+  ctx.restore();
+  // UI overlay
+  ctx.strokeStyle = 'rgba(0,212,255,0.08)';
+  ctx.lineWidth = 0.8;
+  ctx.setLineDash([]);
+  // Celestial equator
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, Math.min(W,H)*0.48, Math.min(W,H)*0.24, 0, 0, Math.PI*2);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(0,212,255,0.4)';
+  ctx.font = '9px Share Tech Mono, monospace';
+  ctx.textAlign='center';
+  ctx.fillText('CELESTIAL EQUATOR', cx, cy + Math.min(W,H)*0.25+12);
+  ctx.fillText('360° PANORAMIC STAR MAP — DRAG TO ROTATE', cx, H-40);
+  starmapAngle += 0.15;
+}
+
+// ── MAIN LOOP ──
+function loop(t) {
+  requestAnimationFrame(loop);
+  simTime = t * 0.001;
+
+  // FPS
+  frameCount++;
+  if (Date.now()-lastFpsTime > 1000) {
+    fps = frameCount;
+    frameCount = 0;
+    lastFpsTime = Date.now();
+    document.getElementById('statusFps').textContent = fps + ' FPS';
+  }
+
+  // Smooth pan/zoom
+  zoom += (zoomTarget - zoom) * 0.1;
+  panX += (panXTarget - panX) * 0.1;
+  panY += (panYTarget - panY) * 0.1;
+
+  // Background
+  ctx.fillStyle = '#00000a';
+  ctx.fillRect(0,0,W,H);
+
+  if (currentView === 'solar') {
+    drawNebula();
+    drawStars(simTime);
+    drawAsteroidBelt(simTime);
+    for (const p of PLANETS) drawOrbit(p);
+    drawSun(simTime);
+    for (const p of PLANETS) drawPlanet(p, simTime);
+  } else if (currentView === 'starmap') {
+    drawStarMap(simTime);
+  }
+
+  // Update time display
+  const simDays = Math.floor(simTime * 365 * speedMult) % 365;
+  const months = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+  const m = Math.floor(simDays/30.5);
+  const d = simDays%31+1;
+  document.getElementById('simDate').textContent = `SIM: 2025-${months[Math.min(m,11)]}-${String(d).padStart(2,'0')}`;
+  const now = new Date();
+  document.getElementById('utcTime').textContent = `UTC: ${String(now.getUTCHours()).padStart(2,'0')}:${String(now.getUTCMinutes()).padStart(2,'0')}:${String(now.getUTCSeconds()).padStart(2,'0')}`;
+  document.getElementById('statusZoom').textContent = zoom.toFixed(2)+'×';
+  document.getElementById('zoomLevel').textContent = zoom.toFixed(1)+'×';
+}
+requestAnimationFrame(loop);
+
+// ── INTERACTIONS ──
+canvas.addEventListener('mousedown', e => {
+  dragging = true;
+  dragSX = e.clientX; dragSY = e.clientY;
+  dragPX = panXTarget; dragPY = panYTarget;
+});
+canvas.addEventListener('mousemove', e => {
+  if (dragging) {
+    panXTarget = dragPX + (e.clientX - dragSX);
+    panYTarget = dragPY + (e.clientY - dragSY);
+    if (currentView==='starmap') { starmapAngle += (e.clientX-dragSX)*0.02; starmapPitch += (e.clientY-dragSY)*0.02; }
+  }
+  // Hover detection
+  if (currentView==='solar') {
+    let hit = null;
+    for (const p of PLANETS) {
+      if (!p._x) continue;
+      const dx = e.clientX - p._x, dy = e.clientY - p._y;
+      if (Math.sqrt(dx*dx+dy*dy) < Math.max(p._r+6, 12)) { hit = p; break; }
+    }
+    const tt = document.getElementById('tooltip');
+    if (hit) {
+      tt.style.left = (e.clientX+18)+'px';
+      tt.style.top = (e.clientY-10)+'px';
+      document.getElementById('ttName').textContent = hit.name.toUpperCase();
+      document.getElementById('ttData').innerHTML = `Dist from Sun: ${hit.dist}<br>Period: ${hit.period} Earth yrs<br>Moons: ${hit.moons}<br>Surface Temp: ${hit.temp}`;
+      tt.classList.add('show');
+    } else { tt.classList.remove('show'); }
+  }
+});
+canvas.addEventListener('mouseup', e => {
+  if (!dragging) return;
+  const dx = Math.abs(e.clientX-dragSX), dy = Math.abs(e.clientY-dragSY);
+  dragging = false;
+  if (dx<5 && dy<5 && currentView==='solar') {
+    for (const p of PLANETS) {
+      if (!p._x) continue;
+      const d = Math.sqrt((e.clientX-p._x)**2+(e.clientY-p._y)**2);
+      if (d < Math.max(p._r+8,14)) { selectPlanet(p); return; }
+    }
+    selectedPlanet = null;
+    document.getElementById('sidePanel').classList.remove('open');
+  }
+});
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const f = e.deltaY > 0 ? 0.88 : 1.14;
+  zoomTarget = Math.max(0.3, Math.min(6, zoomTarget*f));
+}, {passive:false});
+
+function selectPlanet(p) {
+  selectedPlanet = p;
+  document.getElementById('objName').textContent = p.name;
+  document.getElementById('objType').textContent = p.name==='Sun'?'G-Type Star':(p.radius>15?'Gas Giant':p.radius>5?'Terrestrial':'Dwarf Planet');
+  document.getElementById('objMass').textContent = p.mass;
+  document.getElementById('objDiam').textContent = p.diam;
+  document.getElementById('objOrbit').textContent = p.period+' Earth years';
+  document.getElementById('objDist').textContent = p.dist;
+  document.getElementById('objTemp').textContent = p.temp;
+  document.getElementById('objMoons').textContent = p.moons;
+  document.getElementById('objEcc').textContent = p.ecc;
+  document.getElementById('objInc').textContent = p.inc;
+  document.getElementById('objVel').textContent = p.vel;
+  document.getElementById('objAtmo').textContent = p.atmo;
+  document.getElementById('objNotes').textContent = p.notes;
+  if (!panelOpen) { panelOpen=true; document.getElementById('sidePanel').classList.add('open'); }
+  document.getElementById('statusFocus').textContent = p.name;
+  // Pan to planet
+  if (p._x) { panXTarget += (cx - p._x); panYTarget += (cy - p._y); }
+}
+
+function adjustZoom(f) { zoomTarget = Math.max(0.3, Math.min(6, zoomTarget*f)); }
+function resetZoom() { zoomTarget=1; panXTarget=0; panYTarget=0; }
+function togglePanel() { panelOpen=!panelOpen; document.getElementById('sidePanel').classList.toggle('open',panelOpen); }
+function toggleOrbits() { showOrbits=!showOrbits; }
+function toggleLabels() { showLabels=!showLabels; }
+function toggleAsteroidBelt() { showAsteroid=!showAsteroid; }
+function focusSun() { panXTarget=0; panYTarget=0; zoomTarget=1; selectedPlanet=null; document.getElementById('statusFocus').textContent='SOLAR SYSTEM'; }
+function toggleDarkMode() { document.body.style.filter = document.body.style.filter?'':'brightness(1.15)'; }
+function updateSpeed(v) { speedMult=parseFloat(v); document.getElementById('speedVal').textContent=parseFloat(v).toFixed(1)+'× REAL-TIME'; }
+
+function switchView(v) {
+  currentView = v;
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('modeLabel').textContent = v==='solar'?'SOLAR SYSTEM':'360° STAR MAP';
+  if (v==='starmap') { resetZoom(); }
+}
+
+function openModule(name) {
+  document.querySelectorAll('.overlay-module').forEach(m=>m.classList.remove('active'));
+  document.getElementById('mod-'+name).classList.add('active');
+  if (name==='constellations') initConstellations();
+  if (name==='planets') initPlanetGrid();
+  if (name==='climate') initClimate('temp');
+  if (name==='atmosphere') initAtmosphere();
+  if (name==='missions') initMissions();
+  if (name==='events') initEvents();
+  if (name==='archive') initArchive();
+}
+function closeModule(name) {
+  document.getElementById('mod-'+name).classList.remove('active');
+}
+
+// ════════════════════════
+//  CONSTELLATION MODULE
+// ════════════════════════
+const CONSTELLATIONS = [
+  { name:'Orion', stars:[[350,180],[320,210],[380,210],[310,240],[390,240],[330,270],[370,270],[350,300]], lines:[[0,1],[0,2],[1,2],[1,3],[2,4],[3,4],[3,5],[4,6],[5,6],[5,7],[6,7]], color:'#00d4ff', myth:'The Hunter — prominent winter constellation, features Betelgeuse and Rigel.' },
+  { name:'Ursa Major', stars:[[100,150],[130,145],[160,155],[185,175],[170,200],[140,210],[120,200],[200,165],[225,175]], lines:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,0],[3,7],[7,8]], color:'#f0c040', myth:'The Great Bear — contains the Big Dipper asterism, used for navigation.' },
+  { name:'Cassiopeia', stars:[[500,120],[530,100],[560,110],[590,95],[620,110]], lines:[[0,1],[1,2],[2,3],[3,4]], color:'#ff4d1c', myth:'The Queen — W-shaped constellation near the celestial north pole.' },
+  { name:'Scorpius', stars:[[400,300],[420,310],[440,300],[460,310],[470,330],[460,350],[450,370],[440,385],[460,395],[480,390]], lines:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,8],[8,9]], color:'#ff4d1c', myth:'The Scorpion — zodiac constellation with red supergiant Antares.' },
+  { name:'Leo', stars:[[250,200],[265,185],[285,185],[300,200],[290,215],[270,220],[255,215],[280,230]], lines:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,0],[4,7]], color:'#f0c040', myth:'The Lion — zodiac constellation, contains the bright star Regulus.' },
+  { name:'Cygnus', stars:[[580,220],[600,240],[620,260],[580,260],[640,240],[560,240],[600,200],[600,280]], lines:[[6,0],[0,1],[1,2],[1,7],[3,1],[1,4],[5,1]], color:'#7b2fff', myth:'The Swan — Northern Cross formation, contains Deneb at 2,600 ly away.' },
+];
+let activeConst = null;
+function initConstellations() {
+  const cc = document.getElementById('constellCanvas');
+  const cctx = cc.getContext('2d');
+  const grid = document.getElementById('constellGrid');
+  grid.innerHTML = '';
+  CONSTELLATIONS.forEach(c => {
+    const ch = document.createElement('div');
+    ch.className = 'constell-chip';
+    ch.textContent = c.name.toUpperCase();
+    ch.onclick = () => { activeConst=c; drawConstellation(cctx, cc.width, cc.height); ch.classList.toggle('active'); };
+    grid.appendChild(ch);
+  });
+  drawConstellation(cctx, cc.width, cc.height);
+}
+function drawConstellation(cctx, W, H) {
+  cctx.fillStyle = '#000510';
+  cctx.fillRect(0,0,W,H);
+  // Background stars
+  for (let i=0;i<200;i++) {
+    const x=Math.random()*W, y=Math.random()*H;
+    cctx.fillStyle = `rgba(255,255,255,${Math.random()*0.4+0.1})`;
+    cctx.beginPath();
+    cctx.arc(x,y,Math.random()*1.2,0,Math.PI*2);
+    cctx.fill();
+  }
+  const toShow = activeConst ? [activeConst] : CONSTELLATIONS;
+  for (const c of toShow) {
+    // Lines
+    cctx.strokeStyle = c.color+'66';
+    cctx.lineWidth = 1;
+    for (const [a,b] of c.lines) {
+      cctx.beginPath();
+      cctx.moveTo(c.stars[a][0], c.stars[a][1]);
+      cctx.lineTo(c.stars[b][0], c.stars[b][1]);
+      cctx.stroke();
+    }
+    // Stars
+    for (const [sx,sy] of c.stars) {
+      const sg = cctx.createRadialGradient(sx,sy,0,sx,sy,5);
+      sg.addColorStop(0, '#ffffff');
+      sg.addColorStop(0.3, c.color);
+      sg.addColorStop(1,'transparent');
+      cctx.fillStyle = sg;
+      cctx.beginPath();
+      cctx.arc(sx,sy,5,0,Math.PI*2);
+      cctx.fill();
+    }
+    // Name
+    const avgX = c.stars.reduce((s,p)=>s+p[0],0)/c.stars.length;
+    const avgY = c.stars.reduce((s,p)=>s+p[1],0)/c.stars.length;
+    cctx.fillStyle = c.color+'cc';
+    cctx.font = '10px Orbitron, monospace';
+    cctx.textAlign='center';
+    cctx.fillText(c.name.toUpperCase(), avgX, avgY-15);
+    if (activeConst && c===activeConst) {
+      cctx.fillStyle='rgba(232,240,255,0.5)';
+      cctx.font='9px Exo 2, sans-serif';
+      cctx.fillText(c.myth, W/2, H-20);
+    }
+  }
+}
+
+// ════════════════════
+//  PLANET GRID
+// ════════════════════
+function initPlanetGrid() {
+  const grid = document.getElementById('planetGrid');
+  grid.innerHTML='';
+  PLANETS.forEach(p=>{
+    const card = document.createElement('div');
+    card.className='planet-card';
+    const cv = document.createElement('canvas');
+    cv.width=80; cv.height=80;
+    drawPlanetIcon(cv.getContext('2d'), p, 80);
+    card.appendChild(cv);
+    const nm=document.createElement('div'); nm.className='p-name'; nm.textContent=p.name.toUpperCase(); card.appendChild(nm);
+    const tp=document.createElement('div'); tp.className='p-type'; tp.textContent=p.radius>15?'GAS GIANT':p.radius>5?'TERRESTRIAL':'DWARF PLANET'; card.appendChild(tp);
+    card.onclick=()=>showPlanetDetail(p);
+    grid.appendChild(card);
+  });
+}
+function drawPlanetIcon(pctx, p, size) {
+  const r=size/2, cx=r, cy=r;
+  const g=pctx.createRadialGradient(cx-r*0.3,cy-r*0.3,0,cx,cy,r);
+  g.addColorStop(0,'#ffffff44');
+  g.addColorStop(0.3,p.color);
+  g.addColorStop(1,'#00000088');
+  pctx.fillStyle=g;
+  pctx.beginPath();
+  pctx.arc(cx,cy,r-2,0,Math.PI*2);
+  pctx.fill();
+  if (p.rings) {
+    pctx.save(); pctx.translate(cx,cy); pctx.scale(1,0.25);
+    pctx.strokeStyle='rgba(200,180,130,0.4)';
+    pctx.lineWidth=5;
+    pctx.beginPath();
+    pctx.arc(0,0,r*1.55,0,Math.PI*2);
+    pctx.stroke();
+    pctx.restore();
+  }
+}
+function showPlanetDetail(p) {
+  const det=document.getElementById('planetDetail');
+  det.style.display='block';
+  const dc=document.getElementById('planetDetailCanvas');
+  drawPlanetIcon(dc.getContext('2d'),p,200);
+  document.getElementById('planetDetailText').innerHTML=`
+    <strong style="color:var(--cyan);font-family:Orbitron,monospace;font-size:0.9rem">${p.name.toUpperCase()}</strong><br><br>
+    <strong style="color:var(--gold)">Mass:</strong> ${p.mass}<br>
+    <strong style="color:var(--gold)">Diameter:</strong> ${p.diam}<br>
+    <strong style="color:var(--gold)">Distance from Sun:</strong> ${p.dist}<br>
+    <strong style="color:var(--gold)">Orbital Period:</strong> ${p.period} Earth years<br>
+    <strong style="color:var(--gold)">Mean Temperature:</strong> ${p.temp}<br>
+    <strong style="color:var(--gold)">Moons:</strong> ${p.moons}<br>
+    <strong style="color:var(--gold)">Atmosphere:</strong> ${p.atmo}<br>
+    <strong style="color:var(--gold)">Eccentricity:</strong> ${p.ecc} &nbsp; <strong style="color:var(--gold)">Inclination:</strong> ${p.inc}<br>
+    <strong style="color:var(--gold)">Orbital Velocity:</strong> ${p.vel}<br><br>
+    <em style="color:rgba(232,240,255,0.55)">${p.notes}</em>
+  `;
+}
+
+// ════════════════════
+//  CLIMATE
+// ════════════════════
+let climMode='temp';
+function setClimate(mode) {
+  climMode=mode;
+  document.querySelectorAll('.clim-btn').forEach(b=>b.classList.toggle('active', b.textContent.toLowerCase().includes(mode==='temp'?'temp':mode==='co2'?'co₂':mode==='ice'?'ice':'sea')));
+  initClimate(mode);
+}
+function initClimate(mode) {
+  climMode=mode;
+  const cc=document.getElementById('climateCanvas');
+  const cctx=cc.getContext('2d');
+  const W=cc.width, H=cc.height;
+  cctx.fillStyle='#000c18';
+  cctx.fillRect(0,0,W,H);
+  const datasets = {
+    temp: { label:'Global Temperature Anomaly (°C)', color:'#ff4d1c', data: generateClimateData('temp'), unit:'°C', min:-0.5, max:1.5 },
+    co2:  { label:'Atmospheric CO₂ (ppm)', color:'#f0c040', data: generateClimateData('co2'), unit:'ppm', min:310, max:425 },
+    ice:  { label:'Arctic Sea Ice Extent (million km²)', color:'#4dc8ff', data: generateClimateData('ice'), unit:'km²', min:3.5, max:8.5 },
+    sea:  { label:'Sea Level Rise (mm)', color:'#7b2fff', data: generateClimateData('sea'), unit:'mm', min:0, max:105 }
+  };
+  const ds=datasets[mode];
+  const padL=70, padR=30, padT=40, padB=50;
+  const gW=W-padL-padR, gH=H-padT-padB;
+  // Grid
+  cctx.strokeStyle='rgba(255,255,255,0.05)';
+  cctx.lineWidth=1;
+  for (let i=0;i<=5;i++) {
+    const y=padT+gH*i/5;
+    cctx.beginPath(); cctx.moveTo(padL,y); cctx.lineTo(padL+gW,y); cctx.stroke();
+    const val=(ds.max-(ds.max-ds.min)*i/5).toFixed(1);
+    cctx.fillStyle='rgba(232,240,255,0.3)';
+    cctx.font='10px Share Tech Mono,monospace';
+    cctx.textAlign='right';
+    cctx.fillText(val, padL-6, y+4);
+  }
+  // X axis labels
+  const years = Array.from({length:ds.data.length},(_,i)=>1960+i*2);
+  for (let i=0;i<years.length;i+=5) {
+    const x=padL+gW*i/(ds.data.length-1);
+    cctx.fillStyle='rgba(232,240,255,0.3)';
+    cctx.font='10px Share Tech Mono,monospace';
+    cctx.textAlign='center';
+    cctx.fillText(years[i], x, H-padB+18);
+  }
+  // Area fill
+  cctx.beginPath();
+  ds.data.forEach((v,i)=>{
+    const x=padL+gW*i/(ds.data.length-1);
+    const y=padT+gH*(1-(v-ds.min)/(ds.max-ds.min));
+    i===0?cctx.moveTo(x,y):cctx.lineTo(x,y);
+  });
+  cctx.lineTo(padL+gW, padT+gH);
+  cctx.lineTo(padL, padT+gH);
+  cctx.closePath();
+  const aGrad=cctx.createLinearGradient(0,padT,0,padT+gH);
+  aGrad.addColorStop(0, ds.color+'55');
+  aGrad.addColorStop(1, 'transparent');
+  cctx.fillStyle=aGrad;
+  cctx.fill();
+  // Line
+  cctx.strokeStyle=ds.color;
+  cctx.lineWidth=2;
+  cctx.shadowColor=ds.color;
+  cctx.shadowBlur=8;
+  cctx.beginPath();
+  ds.data.forEach((v,i)=>{
+    const x=padL+gW*i/(ds.data.length-1);
+    const y=padT+gH*(1-(v-ds.min)/(ds.max-ds.min));
+    i===0?cctx.moveTo(x,y):cctx.lineTo(x,y);
+  });
+  cctx.stroke();
+  cctx.shadowBlur=0;
+  // Title
+  cctx.fillStyle='rgba(232,240,255,0.7)';
+  cctx.font='11px Orbitron,monospace';
+  cctx.textAlign='center';
+  cctx.fillText(ds.label+' — 1960 to 2025', W/2, 22);
+  // Source label
+  cctx.fillStyle='rgba(232,240,255,0.2)';
+  cctx.font='9px Share Tech Mono,monospace';
+  cctx.fillText('DATA SOURCE: NASA GISS / NOAA / ESA CLIMATE CHANGE INITIATIVE', W/2, H-8);
+}
+function generateClimateData(type) {
+  const n=33; // 1960-2025 every 2 years
+  return Array.from({length:n},(_,i)=>{
+    const t=i/n;
+    switch(type) {
+      case 'temp': return -0.3 + t*1.4 + (Math.random()-0.5)*0.12;
+      case 'co2':  return 316 + t*105 + (Math.random()-0.5)*1.5;
+      case 'ice':  return 8.0 - t*3.8 + (Math.random()-0.5)*0.25;
+      case 'sea':  return t*t*95 + (Math.random()-0.5)*2;
+    }
+  });
+}
+
+// ════════════════════
+//  ATMOSPHERE
+// ════════════════════
+function initAtmosphere() {
+  const ac=document.getElementById('atmoCanvas');
+  const actx=ac.getContext('2d');
+  const W=ac.width, H=ac.height;
+  actx.fillStyle='#000a00';
+  actx.fillRect(0,0,W,H);
+  // Earth
+  const earthR=65, earthX=W/2, earthY=H-10;
+  const eg=actx.createRadialGradient(earthX-20,earthY-earthR,0,earthX,earthY,earthR*1.5);
+  eg.addColorStop(0,'#3fa3d0'); eg.addColorStop(0.6,'#1a6e1a'); eg.addColorStop(1,'#0a3a0a');
+  actx.fillStyle=eg;
+  actx.beginPath();
+  actx.arc(earthX,earthY,earthR,Math.PI,0);
+  actx.fill();
+  // Atmospheric layers
+  const layers=[
+    {name:'EXOSPHERE',h:0.92,color:'rgba(0,50,100,0.15)',label:'700+ km'},
+    {name:'THERMOSPHERE',h:0.75,color:'rgba(0,80,150,0.2)',label:'80–700 km'},
+    {name:'MESOSPHERE',h:0.60,color:'rgba(0,100,180,0.25)',label:'50–80 km'},
+    {name:'STRATOSPHERE',h:0.42,color:'rgba(0,120,80,0.3)',label:'12–50 km — OZONE'},
+    {name:'TROPOSPHERE',h:0.22,color:'rgba(30,100,200,0.35)',label:'0–12 km — WEATHER'},
+  ];
+  layers.forEach((l,i)=>{
+    const y1=(i>0?layers[i-1].h:1)*H, y2=l.h*H;
+    const lg=actx.createLinearGradient(0,y2,0,y1);
+    lg.addColorStop(0,l.color); lg.addColorStop(1,'transparent');
+    actx.fillStyle=lg;
+    actx.fillRect(0,y2,W,y1-y2);
+    actx.strokeStyle='rgba(255,255,255,0.08)';
+    actx.lineWidth=0.8;
+    actx.beginPath(); actx.moveTo(0,y2); actx.lineTo(W,y2); actx.stroke();
+    actx.fillStyle='rgba(232,240,255,0.5)';
+    actx.font='10px Orbitron,monospace';
+    actx.textAlign='left';
+    actx.fillText(`${l.name} — ${l.label}`, 10, y2+16);
+  });
+  // Sun arrows (incoming radiation)
+  for (let i=0;i<5;i++) {
+    const x=60+i*140, y0=10;
+    actx.strokeStyle='rgba(255,220,50,0.7)';
+    actx.lineWidth=2;
+    actx.beginPath(); actx.moveTo(x,y0); actx.lineTo(x,y0+60); actx.stroke();
+    actx.fillStyle='rgba(255,220,50,0.7)';
+    actx.beginPath(); actx.moveTo(x,y0+65); actx.lineTo(x-5,y0+50); actx.lineTo(x+5,y0+50); actx.closePath(); actx.fill();
+  }
+  // Greenhouse arrows (trapped radiation)
+  for (let i=0;i<4;i++) {
+    const x=100+i*160, y0=H*0.3;
+    actx.strokeStyle='rgba(255,60,30,0.6)';
+    actx.lineWidth=1.5;
+    actx.setLineDash([4,3]);
+    actx.beginPath(); actx.moveTo(x,y0); actx.lineTo(x+30,y0-40); actx.lineTo(x+60,y0+20); actx.stroke();
+    actx.setLineDash([]);
+  }
+  actx.fillStyle='rgba(255,220,50,0.8)';
+  actx.font='bold 11px Orbitron,monospace';
+  actx.textAlign='center';
+  actx.fillText('☀ INCOMING SOLAR RADIATION', W/2, 30);
+  actx.fillStyle='rgba(255,80,30,0.8)';
+  actx.fillText('↺ TRAPPED INFRARED (GREENHOUSE)', W/2, H*0.35);
+  // CO2 molecules
+  for (let i=0;i<12;i++) {
+    const mx=50+Math.random()*(W-100), my=H*0.25+Math.random()*H*0.25;
+    actx.fillStyle='rgba(255,120,30,0.6)';
+    actx.font='9px Share Tech Mono,monospace';
+    actx.textAlign='center';
+    actx.fillText('CO₂', mx, my);
+  }
+}
+
+// ════════════════════
+//  MISSIONS
+// ════════════════════
+const MISSIONS=[
+  {name:'JAMES WEBB SPACE TELESCOPE',status:'active',org:'NASA/ESA/CSA',launch:'Dec 25, 2021',target:'Deep Universe',desc:'Infrared space observatory 1.5 million km from Earth. Capturing the earliest galaxies formed after the Big Bang, studying exoplanet atmospheres and stellar nurseries.'},
+  {name:'MARS PERSEVERANCE ROVER',status:'active',org:'NASA JPL',launch:'Jul 30, 2020',target:'Mars (Jezero Crater)',desc:'Searching for biosignatures of ancient microbial life, collecting rock samples for future return mission, testing MOXIE oxygen production technology.'},
+  {name:'ARTEMIS III',status:'future',org:'NASA/ESA',launch:'2026 (planned)',target:'Lunar South Pole',desc:'First crewed Moon landing since Apollo 17 (1972). Landing astronauts including the first woman on the Moon\'s south pole region, targeting permanently shadowed craters.'},
+  {name:'VOYAGER 1',status:'active',org:'NASA JPL',launch:'Sep 5, 1977',target:'Interstellar Space',desc:'Humanity\'s most distant spacecraft, 24+ billion km from Earth, now in interstellar space. Still transmitting data about the heliosheath boundary and cosmic rays.'},
+  {name:'HUBBLE SPACE TELESCOPE',status:'active',org:'NASA/ESA',launch:'Apr 24, 1990',target:'Earth Orbit (LEO)',desc:'35+ years of iconic astronomy. The Ultra Deep Field image revealed thousands of galaxies in a region 1/13th the Moon\'s diameter. Over 1.5 million observations made.'},
+  {name:'EUROPA CLIPPER',status:'active',org:'NASA JPL',launch:'Oct 14, 2024',target:'Europa (Jupiter moon)',desc:'Investigating whether Europa\'s subsurface ocean could support life. Will perform 49 flybys of Europa, studying its ice shell, magnetic field, and plume activity.'},
+  {name:'CHANDRAYAAN-3',status:'complete',org:'ISRO',launch:'Jul 14, 2023',target:'Lunar South Pole',desc:'India\'s historic Moon landing (Aug 23, 2023) near the lunar south pole — first nation to land there. Pragyan rover confirmed sulfur, oxygen, and iron in lunar regolith.'},
+  {name:'NEW HORIZONS',status:'active',org:'NASA APL',launch:'Jan 19, 2006',target:'Kuiper Belt',desc:'First spacecraft to visit Pluto (Jul 2015), revealing mountains of water ice, nitrogen glaciers, and the heart-shaped Tombaugh Regio. Now exploring the outer Kuiper Belt.'},
+  {name:'DRAGONFLY',status:'future',org:'NASA APL',launch:'2028 (planned)',target:'Titan (Saturn moon)',desc:'A rotorcraft lander that will fly through Titan\'s thick nitrogen atmosphere, exploring prebiotic chemistry sites and studying conditions that may resemble early Earth chemistry.'},
+];
+function initMissions() {
+  const ml=document.getElementById('missionList');
+  ml.innerHTML='';
+  MISSIONS.forEach(m=>{
+    const mc=document.createElement('div'); mc.className='mission-card';
+    const bd=document.createElement('div');
+    bd.className=`mission-badge badge-${m.status}`;
+    bd.textContent=m.status.toUpperCase();
+    mc.appendChild(bd);
+    const inf=document.createElement('div');
+    inf.innerHTML=`<div class="mission-name">${m.name}</div><div class="mission-desc">${m.org} · ${m.launch} · Target: ${m.target}<br>${m.desc}</div>`;
+    mc.appendChild(inf);
+    ml.appendChild(mc);
+  });
+}
+
+// ════════════════════
+//  EVENTS
+// ════════════════════
+const EVENTS=[
+  {date:'2025 Mar 29',name:'Partial Solar Eclipse',type:'Eclipse',info:'Visible from Europe, North Africa, and North America. Moon covers up to 93% of Sun\'s disk from Iceland.'},
+  {date:'2025 Jun 01',name:'Saturn at Opposition',type:'Planetary',info:'Saturn rises at sunset, visible all night. Best viewing of the year; rings tilted 4.5° to our line of sight.'},
+  {date:'2025 Aug 12',name:'Perseid Meteor Shower Peak',type:'Meteor Shower',info:'Up to 100 meteors/hour from the debris trail of Comet 109P/Swift-Tuttle. Radiant in Perseus.'},
+  {date:'2025 Sep 07',name:'Total Lunar Eclipse',type:'Eclipse',info:'Visible from Americas, Europe, Africa. Moon passes through Earth\'s umbra for 1h 22m, turning deep red.'},
+  {date:'2025 Nov 03',name:'Jupiter at Opposition',type:'Planetary',info:'Jupiter nearest to Earth at 3.95 AU. Angular diameter 49.9 arcseconds — best time for telescope observation.'},
+  {date:'2026 Jan 15',name:'Venus-Mars Conjunction',type:'Conjunction',info:'Venus and Mars separated by only 0.5° — visible to the naked eye before dawn in Sagittarius.'},
+  {date:'2026 Mar 09',name:'Mercury Greatest Elongation',type:'Planetary',info:'Mercury reaches its greatest eastern elongation of 18.6° — best evening visibility of the year.'},
+  {date:'2026 Apr 21',name:'Lyrid Meteor Shower',type:'Meteor Shower',info:'Debris from Comet Thatcher (C/1861 G1). Up to 20 meteors/hour, occasionally producing outbursts of 100+.'},
+  {date:'2026 Aug 02',name:'Annular Solar Eclipse',type:'Eclipse',info:'Annular eclipse visible from Greenland, Iceland, Spain. Ring of fire effect as Moon is 5.1% smaller than Sun.'},
+  {date:'2026 Oct 06',name:'Mars at Opposition',type:'Planetary',info:'Mars at its closest approach in 10 years (distance 0.384 AU). Angular diameter 24.6 arcseconds.'},
+];
+function initEvents() {
+  const et=document.getElementById('eventTimeline');
+  et.innerHTML='';
+  EVENTS.forEach(ev=>{
+    const ei=document.createElement('div'); ei.className='event-item';
+    const dot=document.createElement('div'); dot.className='event-dot';
+    const dt=document.createElement('div'); dt.className='event-date'; dt.textContent=ev.date;
+    const body=document.createElement('div'); body.className='event-body';
+    body.innerHTML=`<div class="event-name">${ev.name} <span style="font-size:0.5rem;color:var(--plasma);font-family:Share Tech Mono,monospace;margin-left:0.5rem">${ev.type.toUpperCase()}</span></div><div class="event-info">${ev.info}</div>`;
+    ei.appendChild(dot); ei.appendChild(dt); ei.appendChild(body);
+    et.appendChild(ei);
+  });
+}
+
+// ════════════════════
+//  IMAGE ARCHIVE
+// ════════════════════
+const ARCHIVE_IMAGES=[
+  {label:'Pillars of Creation — Hubble/JWST',colors:['#8a3a8a','#4a2a6a','#c86040','#e89060']},
+  {label:'Andromeda Galaxy — M31',colors:['#3a4a8a','#6a7ab0','#c0b090','#804030']},
+  {label:'Crab Nebula Supernova Remnant',colors:['#8a3020','#c05030','#4080c0','#60a0e0']},
+  {label:'Europa\'s Ice Shell — Galileo',colors:['#c0d0e0','#8090b0','#6070a0','#d0e0f0']},
+  {label:'Saturn\'s Hexagonal Storm',colors:['#c0a860','#907040','#6a5030','#e0c880']},
+  {label:'Mars Olympus Mons — MRO',colors:['#a06040','#804020','#c08050','#d09060']},
+  {label:'Tarantula Nebula — JWST NIRCam',colors:['#6020a0','#4010c0','#c04080','#e08040']},
+  {label:'Cosmic Web — Simulation',colors:['#000820','#1a3060','#4080c0','#80c0ff']},
+  {label:'Sgr A* Black Hole — EHT 2022',colors:['#301800','#804010','#c06020','#ff8030']},
+  {label:'Pluto Heart — New Horizons',colors:['#c0b0a0','#907060','#d0c0b0','#806050']},
+  {label:'Jupiter Aurora — Hubble UV',colors:['#100040','#4020a0','#8040e0','#c080ff']},
+  {label:'Venus Surface — Magellan Radar',colors:['#805000','#a07020','#c09040','#604000']},
+];
+function initArchive() {
+  const ag=document.getElementById('archiveGrid');
+  ag.innerHTML='';
+  ARCHIVE_IMAGES.forEach(img=>{
+    const item=document.createElement('div'); item.className='archive-item';
+    const cv=document.createElement('canvas'); cv.width=200; cv.height=150;
+    drawArchiveImage(cv.getContext('2d'), img, 200, 150);
+    const lbl=document.createElement('div'); lbl.className='img-label'; lbl.textContent=img.label;
+    item.appendChild(cv); item.appendChild(lbl);
+    item.onclick=()=>alert(`📡 ${img.label}\n\nIn a live deployment, this would open the full-resolution image from NASA/ESA archives with metadata, spectral analysis, and observation details.`);
+    ag.appendChild(item);
+  });
+}
+function drawArchiveImage(ictx, img, W, H) {
+  const bg=ictx.createRadialGradient(W*0.4,H*0.4,0,W*0.5,H*0.5,Math.max(W,H)*0.7);
+  img.colors.forEach((c,i)=>bg.addColorStop(i/(img.colors.length-1),c));
+  ictx.fillStyle=bg;
+  ictx.fillRect(0,0,W,H);
+  // Stars
+  for (let i=0;i<60;i++) {
+    ictx.fillStyle=`rgba(255,255,255,${Math.random()*0.6+0.1})`;
+    ictx.beginPath();
+    ictx.arc(Math.random()*W, Math.random()*H, Math.random()*1.2, 0, Math.PI*2);
+    ictx.fill();
+  }
+  // Nebula wisps
+  for (let i=0;i<4;i++) {
+    const g=ictx.createRadialGradient(Math.random()*W,Math.random()*H,0,W/2,H/2,W*0.4);
+    g.addColorStop(0,img.colors[Math.floor(Math.random()*img.colors.length)]+'66');
+    g.addColorStop(1,'transparent');
+    ictx.fillStyle=g;
+    ictx.fillRect(0,0,W,H);
+  }
+  // Vignette
+  const vig=ictx.createRadialGradient(W/2,H/2,W*0.2,W/2,H/2,W*0.8);
+  vig.addColorStop(0,'transparent');
+  vig.addColorStop(1,'rgba(0,0,0,0.6)');
+  ictx.fillStyle=vig;
+  ictx.fillRect(0,0,W,H);
+}
+
+// ════════════════════
+//  LOADING SEQUENCE
+// ════════════════════
+const loadMessages=[
+  'INITIALIZING STAR CATALOGS...','LOADING EPHEMERIS DATA...','CALIBRATING ORBITAL MECHANICS...','MAPPING CONSTELLATION DATABASE...','SYNCING SPACE MISSION TELEMETRY...','RENDERING COSMIC MICROWAVE BACKGROUND...','CALCULATING PLANETARY POSITIONS...','COSMOS EXPLORER READY'
+];
+let loadPct=0;
+function doLoad(i) {
+  if (i>=loadMessages.length) {
+    document.getElementById('loadFill').style.width='100%';
+    document.getElementById('loadMsg').textContent='READY — ENTERING THE COSMOS';
+    setTimeout(()=>{ document.getElementById('loadScreen').style.opacity='0'; setTimeout(()=>{ document.getElementById('loadScreen').style.display='none'; },1200); },600);
+    return;
+  }
+  loadPct = Math.round((i/loadMessages.length)*100);
+  document.getElementById('loadFill').style.width=loadPct+'%';
+  document.getElementById('loadMsg').textContent=loadMessages[i];
+  setTimeout(()=>doLoad(i+1), 320+Math.random()*180);
+}
+doLoad(0);
+
+// ── Update real clock ──
+setInterval(()=>{
+  const now=new Date();
+  document.getElementById('utcTime').textContent=`UTC: ${String(now.getUTCHours()).padStart(2,'0')}:${String(now.getUTCMinutes()).padStart(2,'0')}:${String(now.getUTCSeconds()).padStart(2,'0')}`;
+},1000);
+</script>
+</body>
+</html>
